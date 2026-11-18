@@ -243,7 +243,7 @@ document.addEventListener("DOMContentLoaded", () => {
     // A-Z por nombre, con lugares fijos pedidos por el cliente (posición = lugar 1, 2, 3...)
     const PINS = [
       ["w-chery-gorra", 1], ["w-dinissan-renta-cojin", 2], ["w-flotas-cuaderno", 4], ["w-nissan-chaqueta", 5],
-      ["w-nissan-morral-nevera", 7], ["w-farizon-paraguas", 10], ["w-vardi-pin-autos-usados", 11], ["w-geely-set", 15],
+      ["w-nissan-morral-nevera", 7], ["w-farizon-paraguas", 10], ["w-vardi-pin-autos-usados", 11], ["w-nissan-protector-silla", 15], ["w-geely-set", 16],
     ];
     const words = wnorm(workState.q).split(/\s+/).filter(Boolean);
     const list = WORKS_LIST.filter((w) => (workState.brand === "all" || w.brand === workState.brand) &&
