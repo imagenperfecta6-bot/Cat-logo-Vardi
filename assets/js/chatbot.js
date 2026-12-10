@@ -91,7 +91,11 @@
     (typeof WORKS !== "undefined" ? WORKS : []).forEach((w) => items.push({ src: "work", srcName: `Trabajo realizado · ${w.brandName}`, id: w.id, ref: w.ref, name: w.name,
       img: w.img ? `assets/img/trabajos/${w.img}` : "", extra: `${w.technique || ""} ${w.brandName || ""}`, boost: 2 }));
     (typeof PORTFOLIO_ROWS !== "undefined" ? PORTFOLIO_ROWS : []).forEach((r) => items.push({ src: "p" + r[0], port: r[0], srcName: PORTFOLIOS[r[0]].name, ref: r[1], name: r[2], img: r[3], link: r[4], extra: "", boost: 0 }));
-    items.forEach((it) => { it.n = " " + norm(it.name) + " "; it.x = " " + norm(it.extra) + " "; it.r = refKey(it.ref); });
+    items.forEach((it) => {
+      it.n = " " + norm(it.name) + " "; it.x = " " + norm(it.extra) + " "; it.r = refKey(it.ref);
+      // misma clave que usa fotos-index.js (búsqueda por foto)
+      it.key = it.port ? `p:${it.port}:${it.ref}` : `${{ site: "s", kit: "k", work: "w" }[it.src]}:${it.id}`;
+    });
     INDEX = items;
   };
 
@@ -182,6 +186,12 @@
   .ipbot__form input:focus{border-color:#1546b8;box-shadow:0 0 0 3px rgba(21,70,184,.12)}
   .ipbot__form button{width:46px;height:46px;flex:none;border-radius:50%;border:0;background:var(--yellow,#fce300);color:var(--navy,#00205b);display:grid;place-items:center;cursor:pointer}
   .ipbot__form button svg{width:20px;height:20px}
+  .ipbot__form .ipbot__cam{background:#eef2fb;color:var(--navy,#00205b)}
+  .ipbot__form .ipbot__cam svg{width:22px;height:22px}
+  .ipbot__form .ipbot__cam:hover{background:var(--yellow,#fce300)}
+  .ipbot__msg.me.photo{padding:5px;background:var(--navy,#00205b)}
+  .ipbot__msg.me.photo img{display:block;max-width:180px;max-height:180px;border-radius:12px}
+  [data-theme="dark"] .ipbot__form .ipbot__cam{background:#14213f;color:#e7ecf8}
   [data-theme="dark"] .ipbot{background:#0f1a36;color:#e7ecf8}
   [data-theme="dark"] .ipbot__body{background:#0a1229}
   [data-theme="dark"] .ipbot__msg.bot,[data-theme="dark"] .ipbot__card,[data-theme="dark"] .ipbot__typing{background:#14213f;border-color:#24345c;color:#e7ecf8}
@@ -200,7 +210,8 @@
   }`;
 
   const ICON_CHAT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 18v-6a8 8 0 0 1 16 0v6"/><path d="M20 19a2 2 0 0 1-2 2h-2v-6h4zM4 19a2 2 0 0 0 2 2h2v-6H4z"/></svg>';
-  const ICON_SEND = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3.4 20.4 21 12 3.4 3.6l.1 6.5L15 12l-11.5 1.9z"/></svg>';
+  const ICON_CAM = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/></svg>';
+  const ICON_SEND ='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3.4 20.4 21 12 3.4 3.6l.1 6.5L15 12l-11.5 1.9z"/></svg>';
 
   const st = document.createElement("style"); st.textContent = css; document.head.appendChild(st);
   const fab = document.createElement("button");
@@ -214,11 +225,13 @@
       <div><b>Asistente IP7</b><small><i></i>En línea · te ayudo a encontrar productos</small></div>
       <button class="ipbot__x" aria-label="Cerrar el asistente">×</button></header>
     <div class="ipbot__body" role="log" aria-live="polite"></div>
-    <form class="ipbot__form"><input type="text" placeholder="Escribe tu pregunta…" aria-label="Escribe tu pregunta" autocomplete="off" maxlength="200" />
+    <form class="ipbot__form"><button type="button" class="ipbot__cam" aria-label="Enviar una foto del producto" title="Enviar una foto del producto">${ICON_CAM}</button>
+      <input type="file" accept="image/*" hidden class="ipbot__file" /><input type="text" placeholder="Escribe tu pregunta…" aria-label="Escribe tu pregunta" autocomplete="off" maxlength="200" />
       <button type="submit" aria-label="Enviar">${ICON_SEND}</button></form>`;
   document.body.append(fab, hint, box);
   const body = box.querySelector(".ipbot__body");
-  const input = box.querySelector("input");
+  const input = box.querySelector('input[type="text"]');
+  const fileIn = box.querySelector(".ipbot__file");
 
   const now = () => new Date().toLocaleTimeString("es-CO", { hour: "numeric", minute: "2-digit" });
   const scrollEnd = () => { body.scrollTop = body.scrollHeight; };
@@ -260,7 +273,7 @@
   const ctx = { terms: [], refs: [], port: null, list: [], shown: 0, label: "" };
   const greet = () => {
     const n = typeof PORTFOLIO_ROWS !== "undefined" ? PORTFOLIO_ROWS.length : 0;
-    say(`¡Hola! 👋 Soy el asistente de <b>IP7</b>. Te ayudo a encontrar productos promocionales del catálogo del Grupo Vardí y de nuestros 4 portafolios${n ? ` (más de ${(Math.floor(n / 500) * 500).toLocaleString("es-CO")} productos)` : ""}.\n\nEscríbeme qué buscas o una referencia, por ejemplo: <i>“¿Qué termos tienen?”</i> o <i>“MU-355”</i>.`);
+    say(`¡Hola! 👋 Soy el asistente de <b>IP7</b>. Te ayudo a encontrar productos promocionales del catálogo del Grupo Vardí y de nuestros 4 portafolios${n ? ` (más de ${(Math.floor(n / 500) * 500).toLocaleString("es-CO")} productos)` : ""}.\n\nEscríbeme qué buscas o una referencia, por ejemplo: <i>“¿Qué termos tienen?”</i> o <i>“MU-355”</i>.\n\n📷 También puedes <b>enviarme una foto</b> del producto que buscas y te digo si lo tenemos.`);
     chips([["Termos"], ["Gorras"], ["Morrales"], ["Bolígrafos"], ["Sets 🎁", "sets"], ["Aguas y dulces", "dulces"], ["Tecnología", "power bank"]]);
   };
 
@@ -278,17 +291,19 @@
     chips(opts);
   };
 
-  const runSearch = (label) => {
-    const list = search(ctx.terms, ctx.refs, ctx.port, ctx.strict);
-    // sin duplicados por referencia dentro de la misma fuente
-    // sin repetidos: el mismo nombre o la misma referencia solo aparece una vez (gana el de mayor puntaje); los de portafolio deben tener foto
+  // sin repetidos: el mismo nombre o la misma referencia solo aparece una vez (gana el primero); los de portafolio deben tener foto
+  const dedupe = (list) => {
     const seenN = new Set(), seenR = new Set();
-    ctx.list = list.filter((it) => {
+    return list.filter((it) => {
       if (it.port && !it.img) return false;
       const n = norm(it.name).replace(/\b(\d+) ?(ml|oz|lts?|l)\b/g, "$1$2"), r = it.r && it.src !== "kit" && it.src !== "work" ? it.r : "";
       if (seenN.has(n) || (r && seenR.has(r))) return false;
       seenN.add(n); if (r) seenR.add(r); return true;
     });
+  };
+
+  const runSearch = (label) => {
+    ctx.list = dedupe(search(ctx.terms, ctx.refs, ctx.port, ctx.strict));
     ctx.shown = 0; ctx.label = label;
     if (!ctx.list.length) {
       say(ctx.port
@@ -390,6 +405,73 @@
     try { reply(t); } catch (e) { console.error(e); say("Uy, algo falló al buscar. ¿Lo intentas de nuevo con otras palabras?"); }
   };
 
+  // ---------- búsqueda por foto (todo en el navegador: la foto no sale del dispositivo) ----------
+  // Modelo MobileCLIP-S0 (assets/models) + huellas de las fotos de los productos (fotos-index.js, generado por indexar-fotos.ps1)
+  const SURE_MIN = 0.75, SURE_GAP = 0.05, CLOSE = 0.55;
+  let vision = null;
+  const loadVision = () => vision || (vision = (async () => {
+    const [T] = await Promise.all([
+      import("https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.1"),
+      new Promise((res, rej) => {
+        if (window.PHOTO_INDEX) return res();
+        const s = document.createElement("script"); s.src = "assets/js/fotos-index.js?v=" + (window.IP7_PORT_V || "1");
+        s.onload = res; s.onerror = () => rej(new Error("sin índice de fotos")); document.head.appendChild(s);
+      }),
+    ]);
+    T.env.localModelPath = new URL("assets/models/", location.href).href;
+    T.env.allowLocalModels = true; T.env.allowRemoteModels = false;
+    const [proc, model] = await Promise.all([
+      T.AutoProcessor.from_pretrained("mobileclip_s0"),
+      T.CLIPVisionModelWithProjection.from_pretrained("mobileclip_s0", { dtype: "fp16" }),
+    ]);
+    // desempaquetar el índice (int8 + escala por vector)
+    const P = window.PHOTO_INDEX, raw = Uint8Array.from(atob(P.data), (c) => c.charCodeAt(0));
+    const i8 = new Int8Array(raw.buffer), vecs = new Float32Array(i8.length);
+    P.keys.forEach((_, i) => { const sc = P.scales[i], o = i * P.dims; for (let d = 0; d < P.dims; d++) vecs[o + d] = i8[o + d] * sc; });
+    const labels = P.labels.map((l) => { const b = Uint8Array.from(atob(l.e), (c) => c.charCodeAt(0)); return { k: l.k, n: l.n, v: Float32Array.from(new Int8Array(b.buffer), (x) => x * l.s) }; });
+    return { T, proc, model, P, vecs, labels };
+  })().catch((e) => { vision = null; throw e; }));
+
+  const sendPhoto = async (file) => {
+    if (!file || !/^image\//.test(file.type)) return;
+    const url = URL.createObjectURL(file);
+    const m = say(`<img src="${url}" alt="Foto enviada" />`, "me"); m.classList.add("photo");
+    const typing = document.createElement("div"); typing.className = "ipbot__typing"; typing.innerHTML = "<span></span><span></span><span></span>";
+    const slow = setTimeout(() => { body.insertBefore(Object.assign(document.createElement("div"), { className: "ipbot__msg bot", innerHTML: "Estoy revisando tu foto… 🔎 la primera vez tarda unos segundos." }), typing); scrollEnd(); }, 1200);
+    body.appendChild(typing); scrollEnd();
+    try {
+      await loadPortfolios(); if (!INDEX) buildIndex();
+      const V = await loadVision();
+      const img = await V.T.RawImage.fromBlob(file);
+      const { image_embeds } = await V.model(await V.proc(img));
+      const q = image_embeds.data; let nq = 0; for (const x of q) nq += x * x; nq = Math.sqrt(nq) || 1;
+      const dot = (arr, o) => { let s = 0; for (let d = 0; d < V.P.dims; d++) s += arr[o + d] * q[d]; return s / nq; };
+      // ¿qué tipo de producto es?
+      const lab = V.labels.map((l) => ({ l, s: dot(l.v, 0) })).sort((a, b) => b.s - a.s);
+      const top = lab[0].l;
+      // productos del mismo tipo (por texto) reciben un pequeño empujón
+      const sameType = new Set(search(top.k.split(" "), [], null, false).map((it) => it.key));
+      const byKey = new Map(INDEX.map((it) => [it.key, it]));
+      const scored = [];
+      V.P.keys.forEach((k, i) => { const it = byKey.get(k); if (it) scored.push({ it, s: dot(V.vecs, i * V.P.dims), t: sameType.has(k) }); });
+      scored.sort((a, b) => (b.s + (b.t ? 0.02 : 0)) - (a.s + (a.t ? 0.02 : 0)));
+      clearTimeout(slow); typing.remove();
+      ctx.terms = top.k.split(" "); ctx.refs = []; ctx.port = null; ctx.strict = false; ctx.label = "productos parecidos a tu foto";
+      const simOf = new Map(scored.map((o) => [o.it, o.s]));
+      ctx.list = dedupe(scored.slice(0, 150).map((o) => o.it)); ctx.shown = 0;
+      // solo se afirma "es este" cuando el primero se destaca claramente del segundo (calibrado con fotos de prueba)
+      const best = simOf.get(ctx.list[0]) || 0, gap = best - (simOf.get(ctx.list[1]) || 0);
+      window.__ipbotLast = { best, gap, label: top.k, top: ctx.list.slice(0, 5).map((it) => [it.ref, +simOf.get(it).toFixed(3)]) };
+      if (best >= SURE_MIN && gap >= SURE_GAP) say(`¡Creo que lo tenemos! 🎉 El primero se ve igual al de tu foto (confirma la referencia con la asesora). Abajo te dejo otras opciones parecidas:`);
+      else if (best >= CLOSE) say(`¡Sí tenemos productos como el de tu foto! 🙌 No puedo asegurar que sea exactamente el mismo modelo, pero estos son los más parecidos:`);
+      else say(`No encontré un producto igual al de tu foto. 🤔 Te muestro lo más parecido que tenemos; si quieres, una asesora te ayuda a conseguirlo.`);
+      showPage();
+    } catch (e) {
+      console.error(e); clearTimeout(slow); typing.remove();
+      say("Uy, no pude revisar la foto en este momento. 😕 Escríbeme qué producto es (por ejemplo “termo”) y te muestro opciones.");
+    }
+  };
+
   // ---------- eventos ----------
   let started = false;
   const open = () => {
@@ -405,6 +487,12 @@
   hint.addEventListener("click", (e) => { if (e.target.tagName === "BUTTON") { hint.hidden = true; return; } open(); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !box.hidden) close(); });
   box.querySelector("form").addEventListener("submit", (e) => { e.preventDefault(); const v = input.value; input.value = ""; send(v); });
+  box.querySelector(".ipbot__cam").addEventListener("click", () => fileIn.click());
+  fileIn.addEventListener("change", () => { const f = fileIn.files[0]; fileIn.value = ""; sendPhoto(f); });
+  // también se puede arrastrar o pegar una foto en el chat
+  box.addEventListener("dragover", (e) => e.preventDefault());
+  box.addEventListener("drop", (e) => { e.preventDefault(); sendPhoto(e.dataTransfer.files[0]); });
+  input.addEventListener("paste", (e) => { const f = [...(e.clipboardData?.files || [])].find((x) => /^image\//.test(x.type)); if (f) { e.preventDefault(); sendPhoto(f); } });
   body.addEventListener("click", (e) => {
     const c = e.target.closest("[data-q]"); if (c) { send(c.textContent.startsWith("Ver más") ? "más" : c.dataset.q); return; }
     const p = e.target.closest("[data-prod]"); if (p && window.IP7) { window.IP7.openProduct(p.dataset.prod); return; }
