@@ -595,6 +595,9 @@ document.addEventListener("DOMContentLoaded", () => {
     closeDrawer();
   });
 
+  // para el chatbot (chatbot.js): abrir la ficha de un producto o de un trabajo
+  window.IP7 = { openProduct: (id) => openProduct(id), openWork: (id) => openWork(id) };
+
   let pmCurrent = null;
   const openProduct = (id) => {
     const p = productById(id); pmCurrent = p;
