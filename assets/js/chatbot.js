@@ -1,7 +1,7 @@
 /* ==========================================================================
    ASISTENTE IP7 — chatbot de productos (sin IA, todo en el navegador)
    Busca en: catálogo del sitio (PRODUCTS, KITS), trabajos realizados (WORKS)
-   y los 5 portafolios (PORTFOLIO_ROWS, generado por actualizar-portafolios.ps1).
+   y los 4 portafolios (PORTFOLIO_ROWS, generado por actualizar-portafolios.ps1).
    ========================================================================== */
 (() => {
   const PORTFOLIOS = {
@@ -9,9 +9,8 @@
     2: { name: "Portafolio 2", site: "ip7-alternativa.muy.promo" },
     3: { name: "Portafolio 3", site: "ip7.marpicopromocionales.com" },
     4: { name: "Portafolio 4", site: "promocionalesenlinea.com" },
-    5: { name: "Portafolio 5", site: "colombia.cdopromocionales.com" },
   };
-  const PAGE = 6;
+  const PAGE = 10;
   const WA = "https://wa.me/573006015812?text=" + encodeURIComponent("Hola IP7, vengo del asistente del catálogo Grupo Vardí y quiero cotizar productos.");
 
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -48,7 +47,8 @@
     ["parlante", "parlantes", "speaker", "bocina", "altavoz"],
     ["reloj", "relojes"],
     ["lampara", "lamparas", "linterna", "linternas", "luz", "led"],
-    ["herramienta", "herramientas", "kit", "set", "navaja", "multiusos", "destornillador"],
+    ["herramienta", "herramientas", "navaja", "multiusos", "destornillador", "alicate"],
+    ["set", "sets", "kit", "kits", "combo", "combos", "estuche", "estuches"],
     ["toalla", "toallas", "microfibra"],
     ["sombrilla", "paraguas"],
     ["termo", "mug", "vaso", "botella"].slice(0, 0), // (reservado)
@@ -260,8 +260,8 @@
   const ctx = { terms: [], refs: [], port: null, list: [], shown: 0, label: "" };
   const greet = () => {
     const n = typeof PORTFOLIO_ROWS !== "undefined" ? PORTFOLIO_ROWS.length : 0;
-    say(`¡Hola! 👋 Soy el asistente de <b>IP7</b>. Te ayudo a encontrar productos promocionales del catálogo del Grupo Vardí y de nuestros 5 portafolios${n ? ` (más de ${(Math.floor(n / 500) * 500).toLocaleString("es-CO")} productos)` : ""}.\n\nEscríbeme qué buscas o una referencia, por ejemplo: <i>“¿Qué termos tienen?”</i> o <i>“MU-355”</i>.`);
-    chips([["Termos"], ["Gorras"], ["Morrales"], ["Bolígrafos"], ["Kits", "kits"], ["Aguas y dulces", "dulces"], ["Tecnología", "power bank"]]);
+    say(`¡Hola! 👋 Soy el asistente de <b>IP7</b>. Te ayudo a encontrar productos promocionales del catálogo del Grupo Vardí y de nuestros 4 portafolios${n ? ` (más de ${(Math.floor(n / 500) * 500).toLocaleString("es-CO")} productos)` : ""}.\n\nEscríbeme qué buscas o una referencia, por ejemplo: <i>“¿Qué termos tienen?”</i> o <i>“MU-355”</i>.`);
+    chips([["Termos"], ["Gorras"], ["Morrales"], ["Bolígrafos"], ["Sets 🎁", "sets"], ["Aguas y dulces", "dulces"], ["Tecnología", "power bank"]]);
   };
 
   const showPage = () => {
@@ -281,7 +281,14 @@
   const runSearch = (label) => {
     const list = search(ctx.terms, ctx.refs, ctx.port, ctx.strict);
     // sin duplicados por referencia dentro de la misma fuente
-    const seen = new Set(); ctx.list = list.filter((it) => { const k = it.src + "|" + it.r + "|" + norm(it.name); if (seen.has(k)) return false; seen.add(k); return true; });
+    // sin repetidos: el mismo nombre o la misma referencia solo aparece una vez (gana el de mayor puntaje); los de portafolio deben tener foto
+    const seenN = new Set(), seenR = new Set();
+    ctx.list = list.filter((it) => {
+      if (it.port && !it.img) return false;
+      const n = norm(it.name).replace(/\b(\d+) ?(ml|oz|lts?|l)\b/g, "$1$2"), r = it.r && it.src !== "kit" && it.src !== "work" ? it.r : "";
+      if (seenN.has(n) || (r && seenR.has(r))) return false;
+      seenN.add(n); if (r) seenR.add(r); return true;
+    });
     ctx.shown = 0; ctx.label = label;
     if (!ctx.list.length) {
       say(ctx.port
@@ -333,7 +340,7 @@
       else say("Cuéntame qué producto buscas y te muestro opciones.");
       return;
     }
-    const portM = q.match(/\b(?:portafolio|porfafolio|catalogo)\s*([1-5])\b/) || q.match(/\bsolo (?:el )?([1-5])\b/);
+    const portM = q.match(/\b(?:portafolio|porfafolio|catalogo)\s*([1-4])\b/) || q.match(/\bsolo (?:el )?([1-4])\b/);
     const onlySite = /\b(solo|nada mas|unicamente)\b.*\b(catalogo vardi|vardi|este catalogo|la pagina|el sitio)\b/.test(q);
     const allPorts = /\b(en todos|todos los portafolios|todo el portafolio|todos)\b/.test(q) && q.split(" ").length <= 4;
     if (kitsAsk(q)) return;
@@ -343,7 +350,7 @@
     // referencias con espacio: "mu 355", "anf 007"
     const sp = q.match(/\b([a-z]{1,4})\s?-?\s?(\d{2,5}(?:-\d)?)\b/g);
     if (sp) sp.forEach((x) => { if (!refs.includes(x)) refs.push(x); });
-    let terms = words.filter((w) => !STOP.has(w) && !refs.includes(w) && !/^[1-5]$/.test(w) && w.length > 1 && !["solo", "portafolio", "vardi", "todos", "unicamente", "nada", "pagina", "sitio"].includes(w));
+    let terms = words.filter((w) => !STOP.has(w) && !refs.includes(w) && !/^[1-4]$/.test(w) && w.length > 1 && !["solo", "portafolio", "vardi", "todos", "unicamente", "nada", "pagina", "sitio"].includes(w));
     if (sp) terms = terms.filter((t) => !sp.some((x) => x.split(/[\s-]/).includes(t)));
 
     const refine = /^(y |pero |que sea|que sean|solo |de color|en color|color |mejor )/.test(q);
@@ -364,14 +371,12 @@
     runSearch(refs.length && !terms.length ? refs.join(", ").toUpperCase() : ctx.terms.join(" "));
   };
 
+  // "kits", "sets", "combos": impulsamos los sets (de los portafolios y del catálogo)
   const kitsAsk = (q) => {
-    if (!/^(los |ver |que )?kits?( listos| armados| del catalogo| de regalo)?$/.test(q)) return false;
-    const K = typeof KITS !== "undefined" ? KITS : [];
-    if (!INDEX) buildIndex();
-    ctx.terms = ["kit"]; ctx.refs = []; ctx.port = null; ctx.label = "kits";
-    ctx.list = INDEX.filter((it) => it.src === "kit"); ctx.shown = 0;
-    say(`Tenemos <b>${K.length} kits</b> listos para el Grupo Vardí, cada uno con foto real:`);
-    showPage();
+    if (!/^(los |ver |que |quiero |tienen )?(kits?|sets?|combos?|estuches?)( listos| armados| del catalogo| de regalo| ejecutivos?)?$/.test(q)) return false;
+    ctx.terms = ["set"]; ctx.refs = []; ctx.port = null; ctx.strict = false;
+    say("¡Buena elección! 🎁 Los <b>sets</b> llegan listos para regalar y se marcan con el logo de la marca.");
+    runSearch("sets");
     return true;
   };
 
